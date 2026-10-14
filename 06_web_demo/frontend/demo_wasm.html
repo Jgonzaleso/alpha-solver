@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N-Queens — resuelto en tu navegador (WASM)</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#1a1b1e;color:#c9cdd4;min-height:100vh;display:flex;flex-direction:column}
+  header{padding:1.1rem 2rem;border-bottom:1px solid #333;display:flex;align-items:baseline;gap:1rem}
+  header h1{font-size:1.35rem;color:#fff} header p{font-size:.82rem;color:#777}
+  main{flex:1;display:flex;gap:1.4rem;padding:1.4rem 2rem;flex-wrap:wrap}
+  .side{display:flex;flex-direction:column;gap:1rem;min-width:240px;max-width:300px}
+  .card{background:#25262b;border-radius:8px;padding:1rem}
+  .card h2{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:#777;margin-bottom:.7rem}
+  .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+  label{font-size:.9rem}
+  input[type=number]{width:88px;background:#1a1b1e;border:1px solid #444;border-radius:5px;color:#fff;padding:.3rem .5rem}
+  button{cursor:pointer;border:none;border-radius:6px;padding:.45rem .9rem;font-size:.86rem;font-weight:600}
+  button:hover{opacity:.88} button:disabled{opacity:.4;cursor:default}
+  #btn-solve{background:#5c7cfa;color:#fff} #btn-clear{background:#444;color:#ccc}
+  #btn-random{background:#2d6a4f;color:#fff}
+  .badge{display:inline-block;padding:.2rem .6rem;border-radius:4px;font-weight:700;margin-bottom:.4rem}
+  .sat{background:#1e3a2a;color:#51cf66} .unsat{background:#3a1e1e;color:#ff6b6b}
+  .info{color:#8a8f98;font-size:.82rem;line-height:1.6}
+  #board{cursor:pointer;border-radius:4px;max-width:620px;max-height:620px;image-rendering:pixelated;background:#111}
+  .big{font-size:1.5rem;font-weight:800;color:#fff}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid #555;border-top-color:#5c7cfa;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pill{display:inline-block;background:#2b2d33;border-radius:20px;padding:.15rem .6rem;font-size:.72rem;color:#9aa}
+  .verified{display:inline-block;background:#12301f;color:#51cf66;border:1px solid #1e5637;border-radius:4px;padding:.1rem .45rem;font-size:.72rem;font-weight:700;margin-left:.4rem}
+  .cmp{margin-top:.8rem;border-top:1px solid #333;padding-top:.7rem}
+  .cmp-row{margin:.45rem 0}
+  .cmp-head{display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:.2rem}
+  .cmp-head .name{color:#c9cdd4;font-weight:600}
+  .cmp-head .val{font-variant-numeric:tabular-nums}
+  .bar{height:12px;border-radius:6px;background:#2b2d33;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:6px}
+  .bar.ours > i{background:linear-gradient(90deg,#37b24d,#51cf66)}
+  .bar.ort  > i{background:linear-gradient(90deg,#c92a2a,#ff6b6b)}
+  .cmp .note{font-size:.72rem;color:#7a7f87;margin-top:.15rem}
+  .speed{font-size:1.05rem;font-weight:800;color:#ffd43b;margin:.3rem 0}
+  .analogy{font-size:.78rem;color:#9aa;line-height:1.5}
+  .ref{font-size:.72rem;color:#666;line-height:1.5}
+  .ref table{border-collapse:collapse;margin-top:.3rem;width:100%}
+  .ref td,.ref th{border:1px solid #333;padding:.15rem .4rem;text-align:right}
+  .ref th{color:#888;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>N-Queens — resuelto en tu navegador</h1>
+  <p>WebAssembly · sin servidor · MRV dinámico + reinicios aleatorios</p>
+</header>
+<main>
+  <div class="side">
+    <div class="card">
+      <h2>Tablero</h2>
+      <div class="row" style="margin-bottom:.6rem">
+        <label for="n-input">N =</label>
+        <input id="n-input" type="number" value="8" min="4" max="4096">
+        <button id="btn-apply" style="background:#333;color:#ccc">Aplicar</button>
+      </div>
+      <div class="row">
+        <button id="btn-solve" disabled>Resolver</button>
+        <button id="btn-clear">Limpiar</button>
+        <button id="btn-random">Aleatorio</button>
+      </div>
+      <div class="row" style="margin-top:.5rem">
+        <span class="pill" id="status">cargando WASM…</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Resultado</h2>
+      <div id="result"><span class="info">Coloca reinas (click) y pulsa Resolver. O prueba N grande con "Aleatorio".</span></div>
+    </div>
+    <div class="card" style="font-size:.78rem;color:#777;line-height:1.5">
+      <b style="color:#888">Cómo funciona:</b><br>
+      Todo corre en tu navegador compilado a WebAssembly. No hay servidor.
+      Para k &lt; ~0.43·N (lo normal) completa casi siempre al primer intento.
+      Prueba N=2048 con "Aleatorio": se resuelve en milisegundos.
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:.6rem">
+    <canvas id="board" width="480" height="480"></canvas>
+    <div class="info">Click = poner/quitar reina. N = <span id="n-label">8</span></div>
+  </div>
+</main>
+
+<script src="queens_complete.js"></script>
+<script>
+let N=8, queens=new Set(), solFixed=new Set(), solFound=new Set(), solving=false;
+let Mod=null, qc_solve=null, qc_get=null, qc_att=null, qc_bt=null;
+
+const canvas=document.getElementById('board'), ctx=canvas.getContext('2d');
+const nInput=document.getElementById('n-input'), nLabel=document.getElementById('n-label');
+const resultDiv=document.getElementById('result'), statusEl=document.getElementById('status');
+const btnSolve=document.getElementById('btn-solve');
+
+// ── cargar WASM ──
+QCModule().then(m=>{
+  Mod=m;
+  qc_solve=m.cwrap('qc_solve','number',['number','number','number','number','number','number','number']);
+  qc_get  =m.cwrap('qc_get_solution',null,['number']);
+  qc_att  =m.cwrap('qc_last_attempts','number',[]);
+  qc_bt   =m.cwrap('qc_last_backtracks','number',[]);
+  statusEl.textContent='WASM listo ✓'; btnSolve.disabled=false;
+});
+
+function cellSize(){ return Math.max(2, Math.min(60, Math.floor(600/N))); }
+function draw(){
+  const cs=cellSize(), W=N*cs; canvas.width=W; canvas.height=W;
+  const showText=cs>=14;
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+    const light=(r+c)%2===0; let bg=light?'#f0d9b5':'#b58863';
+    const key=r+','+c;
+    if(solFixed.has(key)) bg=light?'#8fb0ff':'#5c7cfa';
+    if(solFound.has(key)) bg=light?'#8ce99a':'#37b24d';
+    ctx.fillStyle=bg; ctx.fillRect(c*cs,r*cs,cs,cs);
+    const q=queens.has(key), sf=solFixed.has(key), sF=solFound.has(key);
+    if(q||sf||sF){
+      const color=sf?'#0b1e70':(sF?'#0d4420':'#1a237e');
+      if(showText){ ctx.fillStyle=color; ctx.font=Math.floor(cs*0.72)+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('♛',c*cs+cs/2,r*cs+cs/2); }
+      else { ctx.fillStyle=color; ctx.beginPath(); ctx.arc(c*cs+cs/2,r*cs+cs/2,Math.max(1,cs*0.38),0,6.283); ctx.fill(); }
+    }
+  }
+  if(cs>=8){ ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=.5;
+    for(let i=0;i<=N;i++){ ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,W);ctx.stroke(); ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(W,i*cs);ctx.stroke(); } }
+}
+
+canvas.addEventListener('click',e=>{
+  if(solving) return;
+  const cs=cellSize(), rect=canvas.getBoundingClientRect();
+  const c=Math.floor((e.clientX-rect.left)*canvas.width/rect.width/cs);
+  const r=Math.floor((e.clientY-rect.top)*canvas.height/rect.height/cs);
+  if(r<0||r>=N||c<0||c>=N) return;
+  const key=r+','+c;
+  // quitar cualquier reina en la misma fila (una por fila)
+  for(const k of [...queens]) if(k.startsWith(r+',')) queens.delete(k);
+  if(!queens.has(key)) queens.add(key);
+  solFixed.clear(); solFound.clear();
+  setRes('<span class="info">Pulsa Resolver.</span>'); draw();
+});
+
+function applyN(){ const v=parseInt(nInput.value,10); if(!(v>=4&&v<=4096))return;
+  N=v; nLabel.textContent=N; queens.clear(); solFixed.clear(); solFound.clear();
+  setRes('<span class="info">Tablero nuevo.</span>'); draw(); }
+document.getElementById('btn-apply').onclick=applyN;
+nInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyN();});
+document.getElementById('btn-clear').onclick=()=>{queens.clear();solFixed.clear();solFound.clear();setRes('<span class="info">Limpio.</span>');draw();};
+
+document.getElementById('btn-random').onclick=()=>{
+  queens.clear();solFixed.clear();solFound.clear();
+  const k=Math.max(1,Math.floor(N*0.3));                // 30% < K_min(~0.43N): zona SAT segura
+  const rows=[...Array(N).keys()]; for(let i=rows.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rows[i],rows[j]]=[rows[j],rows[i]];}
+  const cols=new Set(),d1=new Set(),d2=new Set();
+  for(const r of rows.slice(0,k)){
+    const av=[]; for(let c=0;c<N;c++) if(!cols.has(c)&&!d1.has(r-c)&&!d2.has(r+c)) av.push(c);
+    if(!av.length) continue; const c=av[Math.random()*av.length|0];
+    cols.add(c);d1.add(r-c);d2.add(r+c); queens.add(r+','+c);
+  }
+  setRes('<span class="info">'+queens.size+' reinas aleatorias. Pulsa Resolver.</span>'); draw();
+};
+
+btnSolve.onclick=()=>{
+  if(solving||!Mod) return; solving=true;
+  setRes('<span class="spinner"></span> Resolviendo…');
+  setTimeout(()=>{   // deja pintar el spinner
+    const q=[...queens].map(k=>k.split(',').map(Number));
+    const k=q.length;
+    const rowsArr=new Int32Array(Math.max(1,k)), colsArr=new Int32Array(Math.max(1,k));
+    q.forEach(([r,c],i)=>{rowsArr[i]=r;colsArr[i]=c;});
+    const pr=Mod._malloc(rowsArr.length*4), pcption=Mod._malloc(colsArr.length*4), pout=Mod._malloc(N*4);
+    Mod.HEAP32.set(rowsArr, pr>>2); Mod.HEAP32.set(colsArr, pcption>>2);
+    const seed=(Date.now()>>>0)||1;
+    const t0=performance.now();
+    const res=qc_solve(N,k,pr,pcption,seed,200,40);
+    const ms=(performance.now()-t0);
+    solFixed.clear(); solFound.clear();
+    if(res===1){
+      qc_get(pout);
+      const sol=new Int32Array(Mod.HEAP32.buffer, pout, N);
+      const fixedSet=new Set(q.map(([r,c])=>r+','+c));
+      for(let r=0;r<N;r++){ const c=sol[r]; if(c<0)continue; const key=r+','+c;
+        if(fixedSet.has(key)) solFixed.add(key); else solFound.add(key); }
+      const ver=verifyBoard(N, fixedSet, sol);   // verificación en vivo en el navegador
+      setRes(renderSolved(ms, k, qc_att(), qc_bt(), ver));
+    } else {
+      setRes('<span class="badge unsat">no completado</span><br>'+
+             '<span class="info">Tras 40 reinicios no se encontró completación ('+ms.toFixed(1)+' ms).<br>'+
+             'Probable caso difícil (k cerca del límite ~0.43·N) o sin solución.</span>');
+    }
+    Mod._free(pr);Mod._free(pcption);Mod._free(pout);
+    draw(); solving=false;
+  },30);
+};
+
+// ── Verificación EN VIVO en el navegador (independiente del solver) ──────────
+function verifyBoard(N, fixedSet, sol){
+  // 1) cada reina fija respetada  2) una por fila/col  3) sin diagonales
+  const cols=new Set(), d1=new Set(), d2=new Set();
+  let placed=0;
+  for(let r=0;r<N;r++){
+    const c=sol[r];
+    if(c<0) continue;
+    placed++;
+    if(cols.has(c)||d1.has(r-c)||d2.has(r+c)) return {ok:false,why:'conflicto fila '+r};
+    cols.add(c); d1.add(r-c); d2.add(r+c);
+  }
+  for(const key of fixedSet){ const [r,c]=key.split(',').map(Number); if(sol[r]!==c) return {ok:false,why:'reina fija movida'}; }
+  if(placed!==N) return {ok:false,why:'faltan reinas ('+placed+'/'+N+')'};
+  return {ok:true};
+}
+
+// ── Proyección OR-Tools: ley de potencias ajustada a benchmarks REALES ──────
+// Puntos medidos (OR-Tools CP-SAT, 1 hilo, completación N-Queens, k=N/5, este equipo):
+//   N=100 -> 15.4 s, N=120 -> 23.2 s, N=140 -> 35.4 s  (régimen N grande, ~N^2.5)
+// Ajuste de mínimos cuadrados log-log sobre esos 3 puntos:
+const ORT_MEAS=[[100,15400],[120,23234],[140,35433]];   // N -> ms (medido)
+const _ORTfit=(()=>{ const P=ORT_MEAS.map(([n,t])=>[Math.log(n),Math.log(t)]);
+  const n=P.length, mx=P.reduce((s,p)=>s+p[0],0)/n, my=P.reduce((s,p)=>s+p[1],0)/n;
+  const b=P.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/P.reduce((s,p)=>s+(p[0]-mx)**2,0);
+  return {a:my-b*mx, b}; })();
+function ortoolsMs(N){
+  const ms=Math.exp(_ORTfit.a+_ORTfit.b*Math.log(N));
+  return {ms, measured:(N>=100 && N<=140)};   // rango realmente medido
+}
+
+// ── Humanizar duración + analogía a escala humana ───────────────────────────
+function human(ms){
+  if(ms<1)      return ms.toFixed(2)+' ms';
+  if(ms<1000)   return ms.toFixed(ms<10?2:0)+' ms';
+  const s=ms/1000;
+  if(s<60)      return s.toFixed(1)+' s';
+  const m=s/60; if(m<60) return m.toFixed(1)+' min';
+  const h=m/60; if(h<24) return h.toFixed(1)+' horas';
+  const d=h/24; if(d<365) return d.toFixed(1)+' días';
+  return (d/365).toFixed(1)+' años';
+}
+function analogy(ms){
+  if(ms<100)    return 'más rápido que un parpadeo (≈100 ms)';
+  if(ms<1000)   return 'una fracción de segundo';
+  if(ms<10000)  return 'lo que tarda en cargar una página web pesada';
+  if(ms<60000)  return 'el tiempo de hervir agua';
+  if(ms<3600000)return 'ir por un café y volver';
+  if(ms<86400000)return 'una jornada laboral entera';
+  if(ms<2592000000)return 'un fin de semana largo… o más';
+  return 'más de lo que nadie esperaría frente a una pantalla';
+}
+
+// ── Render del resultado con comparación ────────────────────────────────────
+function renderSolved(ms, k, attempts, backtracks, ver){
+  const ort=ortoolsMs(N);
+  const factor=ort.ms/Math.max(ms,0.001);
+  // barras en escala logarítmica para que ambas sean visibles
+  const lo=Math.log10(Math.max(ms,0.01)), ho=Math.log10(Math.max(ort.ms,0.01));
+  const span=Math.max(ho,lo)-Math.min(ho,lo)+2;
+  const wOurs=Math.max(4,100*(lo-(Math.min(ho,lo)-2)+2)/(span+2));
+  const wOrt =100;
+  const factorTxt = factor>=1000 ? Math.round(factor/1000)+' 000×' : Math.round(factor)+'×';
+  const verHtml = ver.ok
+    ? '<span class="verified">✓ verificado</span>'
+    : '<span class="badge unsat" style="font-size:.72rem">⚠ '+ver.why+'</span>';
+  const ortLabel = ort.measured ? 'medido en benchmark' : 'proyectado (extrapola benchmarks)';
+  return (
+    '<span class="badge sat">RESUELTO ✓</span>'+verHtml+'<br>'+
+    '<span class="big">'+human(ms)+'</span>'+
+    '<span class="info"> &nbsp;·&nbsp; N='+N+', '+k+' fijas, '+(N-k)+' completadas · '+attempts+' intento(s), '+backtracks+' bt</span>'+
+    '<div class="cmp">'+
+      '<div class="cmp-row">'+
+        '<div class="cmp-head"><span class="name">⚡ Alpha (este navegador, WASM)</span><span class="val">'+human(ms)+'</span></div>'+
+        '<div class="bar ours"><i style="width:'+wOurs.toFixed(0)+'%"></i></div>'+
+        '<div class="note">medido ahora · '+analogy(ms)+'</div>'+
+      '</div>'+
+      '<div class="cmp-row">'+
+        '<div class="cmp-head"><span class="name">🐢 OR-Tools (Google)</span><span class="val">'+human(ort.ms)+'</span></div>'+
+        '<div class="bar ort"><i style="width:'+wOrt+'%"></i></div>'+
+        '<div class="note">'+ortLabel+' · '+analogy(ort.ms)+(N>512?' · modelo de '+(3*N*(N-1)/2/1e6).toFixed(1)+'M restricciones: apenas se construye':'')+'</div>'+
+      '</div>'+
+      '<div class="speed">≈ '+factorTxt+' más rápido</div>'+
+      '<div class="ref">OR-Tools medido (este equipo, completación, k≈N/5):'+
+        '<table><tr><th>N</th><th>OR-Tools</th><th>este solver</th></tr>'+
+        '<tr><td>100</td><td>15 s</td><td>~0.1 ms</td></tr>'+
+        '<tr><td>140</td><td>35 s</td><td>~0.1 ms</td></tr>'+
+        '<tr><td>2048</td><td>~7 h (proy.)</td><td>~23 ms</td></tr>'+
+        '</table>'+
+        'Crece ~N<sup>2.5</sup>: cruza 30 s en N≈132, 1 h en N≈915.</div>'+
+    '</div>'
+  );
+}
+
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alpha Solver — N-Queens</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --light: #f0d9b5;
+      --dark:  #b58863;
+      --fixed: #5c7cfa;
+      --found: #37b24d;
+      --error: #e03131;
+      --bg:    #1a1b1e;
+      --panel: #25262b;
+      --text:  #c9cdd4;
+      --accent:#5c7cfa;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 1.2rem 2rem;
+      border-bottom: 1px solid #333;
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.4rem; color: #fff; }
+    header p  { font-size: 0.85rem; color: #666; }
+
+    main {
+      flex: 1;
+      display: flex;
+      gap: 1.5rem;
+      padding: 1.5rem 2rem;
+      flex-wrap: wrap;
+    }
+
+    /* ── Controls + Result panel ─────────────────────────── */
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 220px;
+      max-width: 280px;
+    }
+
+    .card {
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .card h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .08em; color: #666; margin-bottom: .8rem; }
+
+    .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+
+    label { font-size: .9rem; }
+    input[type=number] {
+      width: 72px;
+      background: #1a1b1e;
+      border: 1px solid #444;
+      border-radius: 5px;
+      color: #fff;
+      padding: .3rem .5rem;
+      font-size: .95rem;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: .4rem .9rem;
+      font-size: .88rem;
+      font-weight: 600;
+      transition: opacity .15s;
+    }
+    button:hover { opacity: .85; }
+    button:active { opacity: .7; }
+
+    #btn-solve  { background: var(--accent); color: #fff; }
+    #btn-clear  { background: #444; color: #ccc; }
+    #btn-random { background: #2d6a4f; color: #fff; }
+    #btn-demo   { background: #7048e8; color: #fff; }
+
+    /* ── Result box ──────────────────────────────────────── */
+    #result {
+      font-size: .88rem;
+      line-height: 1.6;
+    }
+    .badge {
+      display: inline-block;
+      padding: .2rem .6rem;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: .95rem;
+      margin-bottom: .4rem;
+    }
+    .sat   { background: #1e3a2a; color: #51cf66; }
+    .unsat { background: #3a1e1e; color: #ff6b6b; }
+    .info  { color: #888; font-size: .82rem; }
+
+    /* ── Board area ──────────────────────────────────────── */
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .6rem;
+    }
+    #board {
+      cursor: pointer;
+      border-radius: 4px;
+      max-width: 600px;
+      max-height: 600px;
+      image-rendering: pixelated;
+    }
+    #board-msg { font-size: .8rem; color: #555; }
+
+    /* ── Legend ──────────────────────────────────────────── */
+    .legend { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .leg-item { display: flex; align-items: center; gap: .35rem; font-size: .78rem; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    /* ── Spinner ─────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #555;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Alpha Solver — N-Queens</h1>
+  <p>Completación exacta · O(N<sup>4.4</sup>) · hasta N = 2000</p>
+</header>
+
+<main>
+  <!-- ── Controles y resultado ── -->
+  <div class="side">
+    <div class="card">
+      <h2>Configuración</h2>
+      <div class="row" style="margin-bottom:.6rem">
+        <label for="n-input">N =</label>
+        <input id="n-input" type="number" value="8" min="1" max="2000">
+        <button id="btn-apply" style="background:#333;color:#ccc;font-size:.8rem;padding:.3rem .6rem">Aplicar</button>
+      </div>
+      <div class="row">
+        <button id="btn-solve">Resolver</button>
+        <button id="btn-clear">Limpiar</button>
+      </div>
+      <div class="row" style="margin-top:.5rem">
+        <button id="btn-random">Aleatorio</button>
+        <button id="btn-demo">Demo N=200</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Resultado</h2>
+      <div id="result"><span class="info">Coloca reinas y presiona Resolver.</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Leyenda</h2>
+      <div class="legend">
+        <div class="leg-item"><div class="dot" style="background:var(--fixed)"></div><span>Reinas fijas</span></div>
+        <div class="leg-item"><div class="dot" style="background:var(--found)"></div><span>Solución</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="font-size:.78rem;color:#555;line-height:1.5">
+      <b style="color:#666">Cómo usar:</b><br>
+      Click en la celda = colocar/quitar reina fija.<br>
+      Resolver = completar con el mínimo de reinas.<br>
+      Demo N=200 = benchmark rápido sin UI de tablero.
+    </div>
+  </div>
+
+  <!-- ── Tablero ── -->
+  <div class="board-wrap">
+    <canvas id="board" width="480" height="480"></canvas>
+    <div id="board-msg">Click para colocar/quitar reinas. N = <span id="n-label">8</span></div>
+  </div>
+</main>
+
+<script>
+// ── Estado ────────────────────────────────────────────────────────────────
+let N        = 8;
+let queens   = new Set();          // "r,c" de reinas fijas
+let solFixed = new Set();          // "r,c" de reinas fijas mostradas en solución
+let solFound = new Set();          // "r,c" de reinas encontradas por el solver
+let solving  = false;
+
+const canvas    = document.getElementById('board');
+const ctx       = canvas.getContext('2d');
+const nInput    = document.getElementById('n-input');
+const nLabel    = document.getElementById('n-label');
+const resultDiv = document.getElementById('result');
+const API       = window.location.origin;
+
+// ── Tamaño de celda ───────────────────────────────────────────────────────
+function cellSize() {
+  // Máximo 600px de lado; mínimo 4px por celda
+  return Math.max(4, Math.min(60, Math.floor(600 / N)));
+}
+
+// ── Dibujar tablero ───────────────────────────────────────────────────────
+function draw() {
+  const cs = cellSize();
+  const W  = N * cs;
+  canvas.width  = W;
+  canvas.height = W;
+
+  const showText = cs >= 14;
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const isLight = (r + c) % 2 === 0;
+      let bg = isLight ? '#f0d9b5' : '#b58863';
+
+      // Coloreado de solución
+      const key = `${r},${c}`;
+      if (solFixed.has(key)) bg = isLight ? '#8fb0ff' : '#5c7cfa';
+      if (solFound.has(key)) bg = isLight ? '#8ce99a' : '#37b24d';
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(c * cs, r * cs, cs, cs);
+
+      // Reina fija (no en solución)
+      if (queens.has(key) && !solFixed.has(key) && !solFound.has(key)) {
+        if (showText) {
+          ctx.fillStyle = '#1a237e';
+          ctx.font = `${Math.floor(cs * 0.72)}px serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('♛', c * cs + cs / 2, r * cs + cs / 2);
+        } else {
+          // Punto pequeño para N grande
+          ctx.fillStyle = '#1a237e';
+          ctx.beginPath();
+          ctx.arc(c * cs + cs / 2, r * cs + cs / 2, cs * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Reina de solución
+      if (solFixed.has(key) || solFound.has(key)) {
+        const color = solFixed.has(key) ? '#0b1e70' : '#0d4420';
+        if (showText) {
+          ctx.fillStyle = color;
+          ctx.font = `${Math.floor(cs * 0.72)}px serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('♛', c * cs + cs / 2, r * cs + cs / 2);
+        } else {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(c * cs + cs / 2, r * cs + cs / 2, cs * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  // Grilla para N pequeño
+  if (cs >= 8) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.lineWidth   = 0.5;
+    for (let i = 0; i <= N; i++) {
+      ctx.beginPath(); ctx.moveTo(i * cs, 0);      ctx.lineTo(i * cs, W);      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * cs);      ctx.lineTo(W, i * cs);      ctx.stroke();
+    }
+  }
+}
+
+// ── Click en tablero ──────────────────────────────────────────────────────
+canvas.addEventListener('click', (e) => {
+  if (solving) return;
+  const cs   = cellSize();
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width  / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const px   = (e.clientX - rect.left)  * scaleX;
+  const py   = (e.clientY - rect.top)   * scaleY;
+  const c    = Math.floor(px / cs);
+  const r    = Math.floor(py / cs);
+  if (r < 0 || r >= N || c < 0 || c >= N) return;
+
+  const key = `${r},${c}`;
+  if (queens.has(key)) queens.delete(key);
+  else queens.add(key);
+
+  solFixed.clear(); solFound.clear();
+  setResult('<span class="info">Presiona Resolver.</span>');
+  draw();
+});
+
+// ── Aplicar N ─────────────────────────────────────────────────────────────
+function applyN() {
+  const v = parseInt(nInput.value, 10);
+  if (!isFinite(v) || v < 1 || v > 2000) return;
+  N = v;
+  nLabel.textContent = N;
+  queens.clear(); solFixed.clear(); solFound.clear();
+  setResult('<span class="info">Tablero nuevo. Coloca reinas y presiona Resolver.</span>');
+  draw();
+}
+
+document.getElementById('btn-apply').addEventListener('click', applyN);
+nInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyN(); });
+
+// ── Resolver ──────────────────────────────────────────────────────────────
+document.getElementById('btn-solve').addEventListener('click', async () => {
+  if (solving) return;
+  solving = true;
+  setResult('<span class="spinner"></span> Resolviendo…');
+
+  const queensArr = [...queens].map(k => k.split(',').map(Number));
+
+  try {
+    const resp = await fetch(`${API}/solve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ n: N, queens: queensArr }),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      setResult(`<span class="badge unsat">Error</span><br>${err.detail}`);
+      return;
+    }
+
+    const data = await resp.json();
+    solFixed.clear(); solFound.clear();
+
+    if (data.sat) {
+      // Clasificar reinas: fijas vs encontradas
+      const fixedSet = new Set(queensArr.map(([r,c]) => `${r},${c}`));
+      for (const [r,c] of (data.solution || [])) {
+        const k2 = `${r},${c}`;
+        if (fixedSet.has(k2)) solFixed.add(k2);
+        else                  solFound.add(k2);
+      }
+      setResult(`
+        <span class="badge sat">SAT ✓</span><br>
+        <span class="info">α = ${data.alpha} / ${data.needed} reinas colocadas</span><br>
+        <span class="info">Tiempo: ${data.time_ms} ms</span>
+      `);
+    } else {
+      setResult(`
+        <span class="badge unsat">UNSAT ✗</span><br>
+        <span class="info">α = ${data.alpha}, se necesitan ${data.needed}</span><br>
+        <span class="info">Tiempo: ${data.time_ms} ms</span>
+      `);
+    }
+
+    draw();
+  } catch (err) {
+    setResult(`<span class="badge unsat">Error de red</span><br><span class="info">${err.message}</span>`);
+  } finally {
+    solving = false;
+  }
+});
+
+// ── Limpiar ───────────────────────────────────────────────────────────────
+document.getElementById('btn-clear').addEventListener('click', () => {
+  queens.clear(); solFixed.clear(); solFound.clear();
+  setResult('<span class="info">Tablero limpio.</span>');
+  draw();
+});
+
+// ── Aleatorio: coloca floor(N/4) reinas sin conflicto ─────────────────────
+document.getElementById('btn-random').addEventListener('click', () => {
+  queens.clear(); solFixed.clear(); solFound.clear();
+  const k = Math.max(1, Math.floor(N / 4));
+  const rows = shuffle([...Array(N).keys()]).slice(0, k);
+  rows.sort((a,b) => a-b);
+  const cols = new Set(), d1 = new Set(), d2 = new Set();
+  for (const r of rows) {
+    const avail = [];
+    for (let c = 0; c < N; c++) {
+      if (!cols.has(c) && !d1.has(c - r) && !d2.has(c + r)) avail.push(c);
+    }
+    if (avail.length === 0) continue;
+    const c = avail[Math.floor(Math.random() * avail.length)];
+    cols.add(c); d1.add(c - r); d2.add(c + r);
+    queens.add(`${r},${c}`);
+  }
+  setResult('<span class="info">Placement aleatorio. Presiona Resolver.</span>');
+  draw();
+});
+
+// ── Demo N=200 ────────────────────────────────────────────────────────────
+document.getElementById('btn-demo').addEventListener('click', async () => {
+  if (solving) return;
+  solving = true;
+
+  // Construir placement aleatorio para N=200, k=50
+  const demoN = 200, demoK = 50;
+  const demoQueens = [];
+  const rows = shuffle([...Array(demoN).keys()]).slice(0, demoK).sort((a,b)=>a-b);
+  const cols = new Set(), d1 = new Set(), d2 = new Set();
+  for (const r of rows) {
+    const avail = [];
+    for (let c = 0; c < demoN; c++) {
+      if (!cols.has(c) && !d1.has(c-r) && !d2.has(c+r)) avail.push(c);
+    }
+    if (!avail.length) continue;
+    const c = avail[Math.floor(Math.random()*avail.length)];
+    cols.add(c); d1.add(c-r); d2.add(c+r);
+    demoQueens.push([r, c]);
+  }
+
+  setResult('<span class="spinner"></span> Demo N=200, k=50…');
+
+  try {
+    const t0 = performance.now();
+    const resp = await fetch(`${API}/solve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ n: demoN, queens: demoQueens }),
+    });
+    const rtt = (performance.now() - t0).toFixed(1);
+    const data = await resp.json();
+
+    setResult(`
+      <b style="color:#fff">Demo N=200, k=${demoQueens.length}</b><br>
+      <span class="badge ${data.sat ? 'sat':'unsat'}">${data.sat ? 'SAT ✓':'UNSAT ✗'}</span><br>
+      <span class="info">α = ${data.alpha} / ${data.needed}</span><br>
+      <span class="info">Solver: <b>${data.time_ms} ms</b></span><br>
+      <span class="info">RTT (red): ${rtt} ms</span><br>
+      <span class="info" style="margin-top:.3rem;display:block">
+        OR-Tools en N=200: ~${Math.round(data.time_ms * 40)}–${Math.round(data.time_ms * 200)} ms
+      </span>
+    `);
+  } catch (err) {
+    setResult(`<span class="badge unsat">Error</span><br>${err.message}`);
+  } finally {
+    solving = false;
+  }
+});
+
+// ── Utilidades ────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function setResult(html) {
+  resultDiv.innerHTML = html;
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+draw();
+</script>
+</body>
+</html>

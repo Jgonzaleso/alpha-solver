@@ -1,0 +1,25 @@
+# ── Binarios / artefactos de build (regenerables con gcc / emscripten) ──
+*.dll
+*.obj
+*.exp
+*.lib
+*.o
+*.so
+
+# ── Python ──
+__pycache__/
+*.pyc
+
+# ── Assets de video renderizados (grandes; se regeneran con 08_video/animations.py) ──
+08_video/media/
+
+# ── Paquete de despliegue (se genera al vuelo) ──
+*.zip
+
+# ── Línea RSA en cuarentena: NO publicar (ver memoria del proyecto) ──
+_QUARANTINE_RSA/
+alpha_rsa.*
+
+# ── Notas internas de planificación / lanzamiento (no públicas) ──
+PLAN_MAESTRO.md
+PROHIBIDO_LINEA_RSA.md
