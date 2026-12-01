@@ -16,6 +16,9 @@ __pycache__/
 # ── Paquete de despliegue (se genera al vuelo) ──
 *.zip
 
+# ── Shorts generados por make_shorts.sh (salida, regenerable) ──
+08_video/shorts_out/
+
 # ── Línea RSA en cuarentena: NO publicar (ver memoria del proyecto) ──
 _QUARANTINE_RSA/
 alpha_rsa.*

@@ -5,7 +5,7 @@ reduces exactly to a Maximum Independent Set in a conflict graph — and the puz
 is solvable if and only if `α(G) = N`.** This repo implements that reduction, a
 fast C/WASM solver for it, and the experiments that back every number claimed below.
 
-> **Live demo (runs entirely in your browser, no server):** _add your GitHub Pages / Netlify URL here_
+> **Live demo (runs entirely in your browser, no server):** https://jgonzaleso.github.io/alpha-solver/
 > Try N=2048 with the "Aleatorio" button — it completes in milliseconds.
 
 ---
