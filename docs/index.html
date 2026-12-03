@@ -136,11 +136,11 @@ function draw(){
   const showText=cs>=14;
   const att=(queens.size>0&&solFound.size===0)?getAttacked(queens):null;
   for(let r=0;r<N;r++) for(let c=0;c<N;c++){
-    const light=(r+c)%2===0; let bg=light?'#f0d9b5':'#b58863';
+    const light=(r+c)%2===0; let bg=light?'#ffffff':'#5a9640';
     const key=r+','+c;
     if(solFixed.has(key))      bg=light?'#8fb0ff':'#5c7cfa';
     else if(solFound.has(key)) bg=light?'#8ce99a':'#37b24d';
-    else if(att&&!queens.has(key)&&isAttacked(r,c,att)) bg=light?'#f97316':'#c2410c';
+    else if(att&&!queens.has(key)&&isAttacked(r,c,att)) bg=light?'#fca5a5':'#dc2626';
     ctx.fillStyle=bg; ctx.fillRect(c*cs,r*cs,cs,cs);
     const q=queens.has(key),sf=solFixed.has(key),sF=solFound.has(key);
     if(q||sf||sF){
