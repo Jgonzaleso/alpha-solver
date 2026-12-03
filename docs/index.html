@@ -140,7 +140,7 @@ function draw(){
     const key=r+','+c;
     if(solFixed.has(key))      bg=light?'#8fb0ff':'#5c7cfa';
     else if(solFound.has(key)) bg=light?'#8ce99a':'#37b24d';
-    else if(att&&!queens.has(key)&&isAttacked(r,c,att)) bg=light?'#cc7a7a':'#7a2f2f';
+    else if(att&&!queens.has(key)&&isAttacked(r,c,att)) bg=light?'#f97316':'#c2410c';
     ctx.fillStyle=bg; ctx.fillRect(c*cs,r*cs,cs,cs);
     const q=queens.has(key),sf=solFixed.has(key),sF=solFound.has(key);
     if(q||sf||sF){
