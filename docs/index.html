@@ -71,6 +71,19 @@
       </div>
     </div>
     <div class="card">
+      <h2>Cargar posiciones</h2>
+      <div class="info" style="margin-bottom:.7rem;line-height:1.8">
+        Archivo <b style="color:#9aa">.txt</b> — una reina por línea:<br>
+        <code style="color:#ffd43b;font-size:.88rem">fila,columna</code>&nbsp; (desde&nbsp;1)<br>
+        <span style="color:#555">Ej: <code>1,4</code> → fila 1, col 4 &nbsp;|&nbsp; líneas con <code>#</code> se ignoran</span>
+      </div>
+      <label style="cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;background:#333;color:#ccc;border-radius:6px;padding:.4rem .85rem;font-size:.86rem;font-weight:600">
+        📂 Cargar .txt
+        <input type="file" id="file-input" accept=".txt,.csv" style="display:none">
+      </label>
+      <div id="file-status" class="info" style="margin-top:.45rem;min-height:1.1em"></div>
+    </div>
+    <div class="card">
       <h2>Resultado</h2>
       <div id="result"><span class="info">Coloca reinas (click) y pulsa Resolver. O prueba N grande con "Aleatorio".</span></div>
     </div>
@@ -87,6 +100,13 @@
   <div style="display:flex;flex-direction:column;gap:.6rem">
     <canvas id="board" width="480" height="480"></canvas>
     <div class="info">Click = poner/quitar reina. N = <span id="n-label">8</span></div>
+    <div id="sol-section" style="display:none;max-width:620px;margin-top:.4rem">
+      <div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.35rem">
+        <span style="font-size:.74rem;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.07em">Solución completa</span>
+        <button id="btn-download" style="background:#2d6a4f;color:#fff;font-size:.76rem;padding:.22rem .65rem;border-radius:5px;border:none;cursor:pointer">⬇ Descargar .txt</button>
+      </div>
+      <textarea id="sol-text" readonly style="width:100%;height:180px;background:#1a1b1e;color:#c9cdd4;border:1px solid #2d2f36;border-radius:6px;padding:.55rem .7rem;font-family:'Courier New',monospace;font-size:.75rem;resize:vertical;line-height:1.5"></textarea>
+    </div>
   </div>
 </main>
 
@@ -191,12 +211,13 @@ canvas.addEventListener('click',e=>{
   setRes('<span class="info">Pulsa Resolver.</span>'); draw();
 });
 
+function hideSol(){ document.getElementById('sol-section').style.display='none'; }
 function applyN(){ const v=parseInt(nInput.value,10); if(!(v>=4&&v<=4096))return;
   N=v; nLabel.textContent=N; queens.clear(); solFixed.clear(); solFound.clear();
-  setRes('<span class="info">Tablero nuevo.</span>'); draw(); }
+  setRes('<span class="info">Tablero nuevo.</span>'); hideSol(); draw(); }
 document.getElementById('btn-apply').onclick=applyN;
 nInput.addEventListener('keydown',e=>{if(e.key==='Enter')applyN();});
-document.getElementById('btn-clear').onclick=()=>{queens.clear();solFixed.clear();solFound.clear();setRes('<span class="info">Limpio.</span>');draw();};
+document.getElementById('btn-clear').onclick=()=>{queens.clear();solFixed.clear();solFound.clear();setRes('<span class="info">Limpio.</span>');hideSol();draw();};
 
 document.getElementById('btn-random').onclick=()=>{
   queens.clear();solFixed.clear();solFound.clear();
@@ -234,6 +255,7 @@ btnSolve.onclick=()=>{
         if(fixedSet.has(key)) solFixed.add(key); else solFound.add(key); }
       const ver=verifyBoard(N, fixedSet, sol);   // verificación en vivo en el navegador
       setRes(renderSolved(ms, k, qc_att(), qc_bt(), ver));
+      showSolSection(ms);
     } else {
       setRes('<span class="badge unsat">no completado</span><br>'+
              '<span class="info">Tras 40 reinicios no se encontró completación ('+ms.toFixed(1)+' ms).<br>'+
@@ -337,6 +359,71 @@ function renderSolved(ms, k, attempts, backtracks, ver){
     '</div>'
   );
 }
+
+// ── Cargar archivo de posiciones ─────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', ev=>{
+  const file=ev.target.files[0]; if(!file) return;
+  const st=document.getElementById('file-status');
+  st.innerHTML='<span style="color:#888">Leyendo…</span>';
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const lines=e.target.result.replace(/\r/g,'').split('\n')
+      .map(l=>l.trim()).filter(l=>l&&!l.startsWith('#'));
+    if(!lines.length){st.innerHTML='<span style="color:#ff6b6b">Archivo vacío o sin posiciones.</span>';return;}
+    const parsed=[];
+    for(const line of lines){
+      const p=line.split(/[,;\s]+/).map(x=>parseInt(x));
+      if(p.length>=2&&!isNaN(p[0])&&!isNaN(p[1])&&p[0]>0&&p[1]>0) parsed.push([p[0]-1,p[1]-1]);
+    }
+    if(!parsed.length){st.innerHTML='<span style="color:#ff6b6b">Sin posiciones válidas. Formato esperado: fila,columna (desde 1).</span>';return;}
+    const maxRC=Math.max(...parsed.map(([r,c])=>Math.max(r,c)))+1;
+    if(maxRC>N){N=maxRC;nInput.value=N;nLabel.textContent=N;}
+    queens.clear();solFixed.clear();solFound.clear();
+    let ok=0,skip=0;
+    for(const [r,c] of parsed){
+      if(r>=0&&r<N&&c>=0&&c<N){queens.add(r+','+c);ok++;} else skip++;
+    }
+    st.innerHTML='<span style="color:#51cf66">'+ok+' reinas cargadas</span>'
+      +(skip?'<span style="color:#ff6b6b"> · '+skip+' fuera de rango</span>':'');
+    setRes('<span class="info">'+ok+' reinas del archivo. Pulsa Resolver.</span>');
+    hideSol(); draw();
+  };
+  reader.onerror=()=>{st.innerHTML='<span style="color:#ff6b6b">Error al leer el archivo.</span>';};
+  reader.readAsText(file,'UTF-8');
+});
+
+// ── Solución en texto + descarga ──────────────────────────────────────────────
+function buildSolText(ms){
+  const pos=new Map();
+  for(const key of solFixed){const[r,c]=key.split(',').map(Number);pos.set(r,c);}
+  for(const key of solFound){const[r,c]=key.split(',').map(Number);pos.set(r,c);}
+  const ts=new Date().toISOString().slice(0,19).replace('T',' ');
+  const hdr=[
+    '# N-Queens  N='+N+'  —  resuelto por Alpha Solver',
+    '# '+ts+'  |  tiempo: '+ms.toFixed(2)+' ms',
+    '#',
+    '# Formato: fila,columna  (numeración desde 1)',
+    '# Verificación: cada fila y columna aparece una vez;',
+    '#   no hay dos reinas con |Δfila| == |Δcol| (misma diagonal).',
+    '#',
+  ].join('\n');
+  const rows=[];
+  for(let r=0;r<N;r++){const c=pos.get(r);if(c!==undefined)rows.push((r+1)+','+(c+1));}
+  return hdr+'\n'+rows.join('\n');
+}
+function showSolSection(ms){
+  const sec=document.getElementById('sol-section');
+  sec.style.display='block';
+  document.getElementById('sol-text').value=buildSolText(ms);
+}
+document.getElementById('btn-download').onclick=()=>{
+  const text=document.getElementById('sol-text').value; if(!text) return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download='nqueens_N'+N+'_solucion.txt';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
 
 draw();
 </script>
