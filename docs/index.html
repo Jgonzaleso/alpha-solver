@@ -78,7 +78,10 @@
       <b style="color:#888">Cómo funciona:</b><br>
       Todo corre en tu navegador compilado a WebAssembly. No hay servidor.
       Para k &lt; ~0.43·N (lo normal) completa casi siempre al primer intento.
-      Prueba N=2048 con "Aleatorio": se resuelve en milisegundos.
+      Prueba N=2048 con "Aleatorio": se resuelve en milisegundos.<br><br>
+      Para N &gt; 400 el tablero muestra puntos en vez de casillas (el solver es igual de rápido).
+      ¿Quieres N ilimitado sin el navegador?
+      <a href="https://github.com/Jgonzaleso/alpha-solver" target="_blank" style="color:#5c7cfa;text-decoration:none">Descarga el código y córrelo en Python →</a>
     </div>
   </div>
   <div style="display:flex;flex-direction:column;gap:.6rem">
@@ -108,25 +111,46 @@ QCModule().then(m=>{
   statusEl.textContent='WASM listo ✓'; btnSolve.disabled=false;
 });
 
-function cellSize(){ return Math.max(2, Math.min(60, Math.floor(600/N))); }
+function cellSize(){ return Math.max(1, Math.min(60, Math.floor(600/N))); }
+function getAttacked(qSet){
+  const rows=new Set(),cols=new Set(),d1=new Set(),d2=new Set();
+  for(const key of qSet){const [r,c]=key.split(',').map(Number);rows.add(r);cols.add(c);d1.add(r-c);d2.add(r+c);}
+  return {rows,cols,d1,d2};
+}
+function isAttacked(r,c,att){return att.rows.has(r)||att.cols.has(c)||att.d1.has(r-c)||att.d2.has(r+c);}
 function draw(){
   const cs=cellSize(), W=N*cs; canvas.width=W; canvas.height=W;
+  // ── N grande: fondo plano + solo puntos de reinas (evita iterar N² celdas) ─
+  if(N>400){
+    ctx.fillStyle='#2a1f10'; ctx.fillRect(0,0,W,W);
+    const disp=W/N;
+    const allKeys=new Set([...queens,...solFixed,...solFound]);
+    for(const key of allKeys){
+      const [r,c]=key.split(',').map(Number);
+      ctx.fillStyle=solFixed.has(key)?'#5c7cfa':(solFound.has(key)?'#37b24d':'#e8c56a');
+      const sz=Math.max(1,disp*0.85); ctx.fillRect(c*disp,r*disp,sz,sz);
+    }
+    return;
+  }
+  // ── N pequeño: tablero ajedrezado; celdas atacadas en rojo ─────────────────
   const showText=cs>=14;
+  const att=(queens.size>0&&solFound.size===0)?getAttacked(queens):null;
   for(let r=0;r<N;r++) for(let c=0;c<N;c++){
     const light=(r+c)%2===0; let bg=light?'#f0d9b5':'#b58863';
     const key=r+','+c;
-    if(solFixed.has(key)) bg=light?'#8fb0ff':'#5c7cfa';
-    if(solFound.has(key)) bg=light?'#8ce99a':'#37b24d';
+    if(solFixed.has(key))      bg=light?'#8fb0ff':'#5c7cfa';
+    else if(solFound.has(key)) bg=light?'#8ce99a':'#37b24d';
+    else if(att&&!queens.has(key)&&isAttacked(r,c,att)) bg=light?'#cc7a7a':'#7a2f2f';
     ctx.fillStyle=bg; ctx.fillRect(c*cs,r*cs,cs,cs);
-    const q=queens.has(key), sf=solFixed.has(key), sF=solFound.has(key);
+    const q=queens.has(key),sf=solFixed.has(key),sF=solFound.has(key);
     if(q||sf||sF){
       const color=sf?'#0b1e70':(sF?'#0d4420':'#1a237e');
-      if(showText){ ctx.fillStyle=color; ctx.font=Math.floor(cs*0.72)+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('♛',c*cs+cs/2,r*cs+cs/2); }
-      else { ctx.fillStyle=color; ctx.beginPath(); ctx.arc(c*cs+cs/2,r*cs+cs/2,Math.max(1,cs*0.38),0,6.283); ctx.fill(); }
+      if(showText){ctx.fillStyle=color;ctx.font=Math.floor(cs*0.72)+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♛',c*cs+cs/2,r*cs+cs/2);}
+      else{ctx.fillStyle=color;ctx.beginPath();ctx.arc(c*cs+cs/2,r*cs+cs/2,Math.max(1,cs*0.38),0,6.283);ctx.fill();}
     }
   }
-  if(cs>=8){ ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=.5;
-    for(let i=0;i<=N;i++){ ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,W);ctx.stroke(); ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(W,i*cs);ctx.stroke(); } }
+  if(cs>=8){ctx.strokeStyle='rgba(0,0,0,.15)';ctx.lineWidth=.5;
+    for(let i=0;i<=N;i++){ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,W);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(W,i*cs);ctx.stroke();}}
 }
 
 canvas.addEventListener('click',e=>{
@@ -136,9 +160,20 @@ canvas.addEventListener('click',e=>{
   const r=Math.floor((e.clientY-rect.top)*canvas.height/rect.height/cs);
   if(r<0||r>=N||c<0||c>=N) return;
   const key=r+','+c;
-  // quitar cualquier reina en la misma fila (una por fila)
+  // Click sobre reina existente → quitarla
+  if(queens.has(key)){queens.delete(key);solFixed.clear();solFound.clear();setRes('<span class="info">Pulsa Resolver.</span>');draw();return;}
+  // Verificar conflicto de columna/diagonal con reinas en otras filas
+  const otherRows=new Set([...queens].filter(k=>!k.startsWith(r+',')));
+  if(otherRows.size>0){
+    const att=getAttacked(otherRows);
+    if(att.cols.has(c)||att.d1.has(r-c)||att.d2.has(r+c)){
+      setRes('<span class="info" style="color:#ff9a9a">Celda atacada — esa columna o diagonal ya está cubierta.</span>');
+      return;
+    }
+  }
+  // Reemplazar reina previa en la misma fila (si existe) y colocar la nueva
   for(const k of [...queens]) if(k.startsWith(r+',')) queens.delete(k);
-  if(!queens.has(key)) queens.add(key);
+  queens.add(key);
   solFixed.clear(); solFound.clear();
   setRes('<span class="info">Pulsa Resolver.</span>'); draw();
 });
