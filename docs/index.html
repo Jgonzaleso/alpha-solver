@@ -96,6 +96,7 @@ const canvas=document.getElementById('board'), ctx=canvas.getContext('2d');
 const nInput=document.getElementById('n-input'), nLabel=document.getElementById('n-label');
 const resultDiv=document.getElementById('result'), statusEl=document.getElementById('status');
 const btnSolve=document.getElementById('btn-solve');
+function setRes(html){ resultDiv.innerHTML = html; }
 
 // ── cargar WASM ──
 QCModule().then(m=>{
