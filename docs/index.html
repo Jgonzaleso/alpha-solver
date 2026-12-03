@@ -120,16 +120,29 @@ function getAttacked(qSet){
 function isAttacked(r,c,att){return att.rows.has(r)||att.cols.has(c)||att.d1.has(r-c)||att.d2.has(r+c);}
 function draw(){
   const cs=cellSize(), W=N*cs; canvas.width=W; canvas.height=W;
-  // ── N grande: fondo plano + solo puntos de reinas (evita iterar N² celdas) ─
+  // ── N grande: scatter plot 600×600 — evita iterar N² celdas ───────────────
   if(N>400){
-    ctx.fillStyle='#2a1f10'; ctx.fillRect(0,0,W,W);
-    const disp=W/N;
+    const D=600; canvas.width=D; canvas.height=D;
+    ctx.fillStyle='#111827'; ctx.fillRect(0,0,D,D);
+    // cuadrícula de referencia cada N/8 divisiones
+    ctx.strokeStyle='rgba(255,255,255,0.12)'; ctx.lineWidth=0.5;
+    const step=Math.ceil(N/8);
+    for(let i=0;i<=N;i+=step){
+      const p=i*D/N;
+      ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,D);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(D,p);ctx.stroke();
+    }
+    // reinas como círculos: radio mínimo 2px, siempre visible
+    const disp=D/N, dotR=Math.max(2,disp*0.55);
     const allKeys=new Set([...queens,...solFixed,...solFound]);
     for(const key of allKeys){
-      const [r,c]=key.split(',').map(Number);
-      ctx.fillStyle=solFixed.has(key)?'#5c7cfa':(solFound.has(key)?'#37b24d':'#e8c56a');
-      const sz=Math.max(1,disp*0.85); ctx.fillRect(c*disp,r*disp,sz,sz);
+      const [row,col]=key.split(',').map(Number);
+      ctx.fillStyle=solFixed.has(key)?'#5c7cfa':(solFound.has(key)?'#51cf66':'#ffd43b');
+      ctx.beginPath();ctx.arc(col*disp+disp/2,row*disp+disp/2,dotR,0,6.283);ctx.fill();
     }
+    // etiqueta N en esquina
+    ctx.fillStyle='rgba(255,255,255,0.35)'; ctx.font='13px monospace'; ctx.textAlign='right';
+    ctx.fillText('N = '+N, D-6, D-6);
     return;
   }
   // ── N pequeño: tablero ajedrezado; celdas atacadas en rojo ─────────────────
